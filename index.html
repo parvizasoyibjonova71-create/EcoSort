@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where does it go? Waste sorting helper</title>
+<style>
+:root{--bg:#f2f6f3;--ink:#13302a;--mute:#5d7068;--card:#fff;--line:#d5e0d9}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a17;--ink:#e6f0ea;--mute:#98aaa1;--card:#16261f;--line:#2a3d35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:clamp(2rem,8vw,3rem);line-height:1.05;margin:18px 0 6px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 20px}
+button{font:inherit;cursor:pointer}
+.lang{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 10px}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;padding:14px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink)}
+.go{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:0 18px;font-weight:700}
+:focus-visible{outline:3px solid #2563a8;outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 22px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px}
+.res{background:var(--card);border:1px solid var(--line);border-left-width:14px;border-radius:12px;padding:16px 18px;margin:0 0 14px}
+.res h2{margin:0 0 2px;font-size:1.05rem;color:var(--mute);font-weight:400}
+.res .bin{font-size:1.6rem;font-weight:800;margin:0 0 6px}
+.res p{margin:0}
+.none{color:var(--mute)}
+.ai{margin-top:28px;font-size:.9rem;color:var(--mute)}
+.ai input{font-size:.9rem;padding:8px;border-width:1px}
+.score{margin-top:24px;font-size:.9rem;color:var(--mute)}
+
+:root{--pat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%232f7d4f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M20 44c0-16 12-26 26-28 2 16-6 28-26 28z'/%3E%3Cpath d='M20 44l16-16'/%3E%3Cpath d='M84 104c0-16 12-26 26-28 2 16-6 28-26 28z'/%3E%3Cpath d='M84 104l16-16'/%3E%3Ccircle cx='88' cy='30' r='7'/%3E%3Ccircle cx='32' cy='92' r='5'/%3E%3Cpath d='M60 58q6-8 12 0t12 0'/%3E%3C/g%3E%3C/svg%3E");--patop:.22}
+@media (prefers-color-scheme:dark){:root{--pat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2371c48a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M20 44c0-16 12-26 26-28 2 16-6 28-26 28z'/%3E%3Cpath d='M20 44l16-16'/%3E%3Cpath d='M84 104c0-16 12-26 26-28 2 16-6 28-26 28z'/%3E%3Cpath d='M84 104l16-16'/%3E%3Ccircle cx='88' cy='30' r='7'/%3E%3Ccircle cx='32' cy='92' r='5'/%3E%3Cpath d='M60 58q6-8 12 0t12 0'/%3E%3C/g%3E%3C/svg%3E");--patop:.16}}
+body{background-image:var(--pat);background-size:120px 120px}
+body::before{content:"";position:fixed;inset:0;background:var(--bg);opacity:calc(1 - var(--patop));pointer-events:none;z-index:0}
+main{position:relative;z-index:1}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 18px 18px;margin:12px 0 18px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-30px;top:-30px;width:180px;height:180px;border-radius:50%;background:conic-gradient(#2563a8,#3f8f4a,#b7791f,#c0392b,#2563a8);opacity:.18}
+.hero>*{position:relative;z-index:1}
+.hero .sub{margin-bottom:0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <span id="count" class="score"></span>
+  <button class="lang" id="lang" type="button">RU</button>
+</header>
+<div class="hero"><h1 id="title"></h1>
+<p class="sub" id="sub"></p></div>
+<form id="f">
+  <input id="q" autocomplete="off" aria-label="item">
+  <button class="go" id="go" type="submit"></button>
+</form>
+<div class="chips" id="chips"></div>
+<div id="out" aria-live="polite"></div>
+<div class="ai">
+  <label><span id="aiLabel"></span><br><input id="key" type="password" placeholder="sk-ant-..." autocomplete="off"></label>
+</div>
+</main>
+<script>
+const BINS={
+ recycle:{c:"#2563a8",en:"Recycling bin",ru:"Переработка"},
+ compost:{c:"#3f8f4a",en:"Compost / organic",ru:"Органика / компост"},
+ trash:{c:"#6b7780",en:"General waste",ru:"Обычный мусор"},
+ hazard:{c:"#c0392b",en:"Hazardous waste drop-off",ru:"Пункт опасных отходов"},
+ ewaste:{c:"#b7791f",en:"E-waste collection point",ru:"Пункт приёма электроники"}
+};
+// k = search keywords (EN + RU)
+const ITEMS=[
+{en:"Plastic bottle",ru:"Пластиковая бутылка",k:"bottle pet water бутылка пэт",bin:"recycle",tEn:"Empty it, replace the cap, crush it.",tRu:"Слейте остатки, закройте крышкой, сомните."},
+{en:"Glass jar",ru:"Стеклянная банка",k:"glass jar bottle стекло банка",bin:"recycle",tEn:"Rinse it. Remove the metal lid and recycle it separately.",tRu:"Ополосните, крышку выбросьте отдельно в металл."},
+{en:"Newspaper",ru:"Газета",k:"newspaper paper газета бумага",bin:"recycle",tEn:"Keep it dry and clean.",tRu:"Сухая и чистая бумага принимается."},
+{en:"Cardboard box",ru:"Картонная коробка",k:"cardboard box картон коробка",bin:"recycle",tEn:"Flatten it and remove tape.",tRu:"Сложите плоско, уберите скотч."},
+{en:"Aluminum can",ru:"Алюминиевая банка",k:"can aluminum aluminium tin soda банка алюминий",bin:"recycle",tEn:"Rinse it. No need to remove the label.",tRu:"Ополосните. Этикетку снимать не нужно."},
+{en:"Pizza box",ru:"Коробка из-под пиццы",k:"pizza box коробка пицца",bin:"compost",tEn:"Greasy cardboard can't be recycled. Compost it if possible, or throw it away.",tRu:"Жирный картон не перерабатывается. Лучше в компост или обычный мусор."},
+{en:"Banana peel",ru:"Банановая кожура",k:"banana peel fruit кожура банан",bin:"compost",tEn:"Fruit and vegetable scraps make great compost.",tRu:"Остатки фруктов и овощей отлично подходят для компоста."},
+{en:"Food scraps",ru:"Остатки еды",k:"food scraps leftovers vegetable еда остатки овощи",bin:"compost",tEn:"No meat or dairy in home compost.",tRu:"В домашний компост не кладите мясо и молочное."},
+{en:"Coffee grounds",ru:"Кофейная гуща",k:"coffee grounds tea bag кофе гуща чай",bin:"compost",tEn:"Grounds are good for plants too.",tRu:"Гуща полезна и для растений."},
+{en:"Eggshells",ru:"Яичная скорлупа",k:"egg eggshell яйцо скорлупа",bin:"compost",tEn:"Crush them before composting.",tRu:"Измельчите перед компостированием."},
+{en:"Plastic bag",ru:"Пластиковый пакет",k:"plastic bag film пакет полиэтилен",bin:"hazard",tEn:"Not for curbside bins. Take bags to a store drop-off, or reuse them.",tRu:"Не для обычных контейнеров. Сдайте в специальный пункт или используйте повторно."},
+{en:"Battery",ru:"Батарейка",k:"battery batteries батарейка батарея аккумулятор",bin:"hazard",tEn:"Never in the trash. Tape the ends of lithium batteries and drop them off.",tRu:"Нельзя в мусор. Сдайте в пункт приёма батареек."},
+{en:"Light bulb (CFL / LED)",ru:"Лампочка (энергосберегающая)",k:"light bulb lamp cfl led лампочка лампа",bin:"hazard",tEn:"CFL bulbs contain mercury. Take them to a drop-off point.",tRu:"Люминесцентные лампы содержат ртуть. Сдайте в пункт приёма."},
+{en:"Paint",ru:"Краска",k:"paint solvent chemicals краска растворитель химия",bin:"hazard",tEn:"Never pour it down the drain. Use a hazardous waste facility.",tRu:"Нельзя выливать в канализацию. Сдайте как опасные отходы."},
+{en:"Medicine",ru:"Лекарства",k:"medicine pills drugs expired лекарства таблетки",bin:"hazard",tEn:"Return expired medicine to a pharmacy take-back point.",tRu:"Сдайте просроченные лекарства в аптеку."},
+{en:"Old phone",ru:"Старый телефон",k:"phone smartphone mobile телефон смартфон",bin:"ewaste",tEn:"Wipe your data, then hand it in for recycling.",tRu:"Сотрите данные и сдайте на переработку."},
+{en:"Charger / cable",ru:"Зарядка / кабель",k:"charger cable cord usb зарядка кабель провод",bin:"ewaste",tEn:"Cables contain copper that can be recovered.",tRu:"В проводах есть медь, её можно вернуть в оборот."},
+{en:"Laptop",ru:"Ноутбук",k:"laptop computer pc ноутбук компьютер",bin:"ewaste",tEn:"Erase your data first. Many shops take old devices.",tRu:"Сначала удалите данные. Многие магазины принимают старую технику."},
+{en:"Styrofoam",ru:"Пенопласт",k:"styrofoam foam polystyrene пенопласт",bin:"trash",tEn:"Rarely accepted for recycling. Reuse it for packing.",tRu:"Редко принимается. Используйте как упаковку."},
+{en:"Chip bag",ru:"Пакет из-под чипсов",k:"chip chips snack wrapper bag чипсы упаковка",bin:"trash",tEn:"Mixed-material packaging can't be recycled.",tRu:"Многослойная упаковка не перерабатывается."},
+{en:"Used tissue",ru:"Салфетка",k:"tissue napkin салфетка платок",bin:"compost",tEn:"Clean paper napkins can be composted. Used with chemicals: general waste.",tRu:"Чистые бумажные салфетки можно в компост."},
+{en:"Disposable diaper",ru:"Подгузник",k:"diaper nappy подгузник памперс",bin:"trash",tEn:"General waste only.",tRu:"Только в обычный мусор."},
+{en:"Broken mirror",ru:"Разбитое зеркало",k:"mirror ceramic broken зеркало керамика посуда",bin:"trash",tEn:"Mirrors and ceramics can't go in glass recycling. Wrap sharp pieces.",tRu:"Зеркала и керамика не идут в стекло. Заверните острые края."},
+{en:"Clothes",ru:"Одежда",k:"clothes shirt clothing textile одежда футболка ткань",bin:"recycle",tEn:"Donate wearable clothes. Textile recycling bins take the rest.",tRu:"Целую одежду отдайте. Остальное в контейнер для текстиля."}
+];
+const T={
+ en:{title:"Where does it go?",sub:"Type an item. Get the right bin and how to prepare it.",ph:"e.g. banana peel",go:"Check",
+  none:"Not found. Try another word.",try:"Try:",how:"How to prepare",ai:"Ask AI",
+  aiLabel:"Optional: paste an Anthropic API key to let AI answer items not in the list. The key stays in this tab only.",
+  count:n=>n+" items in the list",err:"AI request failed. Check the key.",loading:"Asking AI...",aiTag:"AI answer"},
+ ru:{title:"Куда это выбросить?",sub:"Введите предмет: узнайте, в какой контейнер его нести и как подготовить.",ph:"например, банановая кожура",go:"Найти",
+  none:"Ничего не найдено. Попробуйте другое слово.",try:"Попробуйте:",how:"Как подготовить",ai:"Спросить ИИ",
+  aiLabel:"По желанию: вставьте ключ Anthropic API, чтобы ИИ отвечал про предметы не из списка. Ключ хранится только в этой вкладке.",
+  count:n=>"Предметов в списке: "+n,err:"Ошибка запроса к ИИ. Проверьте ключ.",loading:"Спрашиваю ИИ...",aiTag:"Ответ ИИ"}
+};
+let L="en";
+const $=id=>document.getElementById(id);
+const out=$("out");
+
+function card(name,binKey,tip,tag){
+  const b=BINS[binKey];
+  const d=document.createElement("div");d.className="res";d.style.borderLeftColor=b.c;
+  const h=document.createElement("h2");h.textContent=name+(tag?" · "+tag:"");
+  const p1=document.createElement("div");p1.className="bin";p1.textContent=b[L];p1.style.color=b.c;
+  const p2=document.createElement("p");p2.textContent=T[L].how+": "+tip;
+  d.append(h,p1,p2);return d;
+}
+function search(q){
+  q=q.trim().toLowerCase();if(!q)return[];
+  return ITEMS.map(i=>{
+    const hay=(i.en+" "+i.ru+" "+i.k).toLowerCase();
+    let s=0;q.split(/\s+/).forEach(w=>{if(w.length>1&&hay.includes(w))s++;});
+    if(hay.includes(q))s+=2;
+    return{i,s};
+  }).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.i);
+}
+async function askAI(q){
+  const key=$("key").value.trim();
+  if(!key)return null;
+  const bins=Object.keys(BINS).join(", ");
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+    headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:300,
+      messages:[{role:"user",content:`Item: "${q}". Which bin? Choose one of: ${bins}. Reply with JSON only: {"bin":"...","tip":"one short preparation tip in ${L==="ru"?"Russian":"English"}"}`}]})});
+  if(!r.ok)throw new Error("api");
+  const data=await r.json();
+  const txt=data.content.map(c=>c.text||"").join("").replace(/```json|```/g,"").trim();
+  const j=JSON.parse(txt);
+  if(!BINS[j.bin])throw new Error("bin");
+  return j;
+}
+async function run(q){
+  out.replaceChildren();
+  const found=search(q);
+  if(found.length){
+    found.forEach(i=>out.append(card(i[L],i.bin,L==="ru"?i.tRu:i.tEn)));
+    return;
+  }
+  if(!q.trim())return;
+  const none=document.createElement("p");none.className="none";none.textContent=T[L].none;out.append(none);
+  if($("key").value.trim()){
+    none.textContent=T[L].loading;
+    try{
+      const j=await askAI(q.trim());
+      out.replaceChildren(card(q.trim(),j.bin,j.tip,T[L].aiTag));
+    }catch(e){none.textContent=T[L].err;}
+  }
+}
+function render(){
+  const t=T[L];document.documentElement.lang=L;
+  $("title").textContent=t.title;$("sub").textContent=t.sub;
+  $("q").placeholder=t.ph;$("go").textContent=t.go;
+  $("aiLabel").textContent=t.aiLabel;$("count").textContent=t.count(ITEMS.length);
+  $("lang").textContent=L==="en"?"RU":"EN";
+  const chips=$("chips");chips.replaceChildren();
+  ["Banana peel","Battery","Pizza box","Old phone","Plastic bottle"].forEach(n=>{
+    const it=ITEMS.find(i=>i.en===n);
+    const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=it[L];
+    b.onclick=()=>{$("q").value=it[L];run(it[L]);};
+    chips.append(b);
+  });
+  if($("q").value)run($("q").value);
+}
+$("f").addEventListener("submit",e=>{e.preventDefault();run($("q").value);});
+$("lang").onclick=()=>{L=L==="en"?"ru":"en";render();};
+render();
+</script>
+</body>
+</html>
